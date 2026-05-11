@@ -1,0 +1,121 @@
+https://youtu.be/sT_bIacV87E video link
+
+
+import java.nio.file.Paths;
+import java.util.Scanner;
+import java.util.ArrayList;
+import java.io.IOException;
+import java.util.NoSuchElementException;
+
+public class Dealer {
+    public static void main(String[] args) {
+
+        ArrayList<String> words = new ArrayList<>(); //stores all words from the dictionary file
+
+        try (Scanner input = new Scanner(Paths.get("words_alpha.txt"))) { //loads the file into an array list
+
+            while (input.hasNextLine()) {
+                String word = input.nextLine();
+                words.add(word); //add each word from file into the list
+            }
+        } catch (IOException | NoSuchElementException | IllegalStateException e) {
+            e.printStackTrace();
+        }
+
+        Scanner userInput = new Scanner(System.in); //get user input
+
+        System.out.println("Please enter a word: ");
+
+        String userWord = userInput.next();
+        userWord = userWord.toLowerCase(); //converts word to all lowercase
+
+        if (words.contains(userWord)) { //spellcheck using contains
+            System.out.println("Word is spelled correctly.");
+        } else {
+            System.out.println("Word is spelled incorrectly.");
+
+            boolean foundSuggestion = false;
+
+            for (int i = 0; i < userWord.length() - 1; i++) { //checks for double letters
+
+                if (userWord.charAt(i) == userWord.charAt(i + 1)) {
+
+                    String candidate =
+                            userWord.substring(0, i) +
+                                    userWord.substring(i + 1); //remove one duplicated letter
+
+                    if (words.contains(candidate)) {
+                        System.out.println("Did you mean \"" + candidate + "\"?");
+                        foundSuggestion = true;
+                        break;
+                    }
+                }
+            }
+            for (int i = 0; i < userWord.length() - 1 && !foundSuggestion; i++) { //checks for transposed letters
+
+                char[] chars = userWord.toCharArray();
+
+                char temp = chars[i]; //swap adjacent letters
+                chars[i] = chars[i + 1];
+                chars[i + 1] = temp;
+
+                String candidate = new String(chars);
+
+                if (words.contains(candidate)) {
+                    System.out.println("Did you mean \"" + candidate + "\"?");
+                    foundSuggestion = true;
+                    break;
+                }
+            }
+            if (!foundSuggestion) { //if those two fail, we move to levenshtein distance method
+
+                int smallestDistance = Integer.MAX_VALUE;
+                String closestWord = "";
+
+                for (int i = 0; i < words.size(); i++) { //compare users word with all the dictionary words
+
+                    String currentWord = words.get(i);
+
+                    int distanceValue = levenshtein(userWord, currentWord);
+
+                    if (distanceValue < smallestDistance) { //tracks the word with smallest edit distance
+                        smallestDistance = distanceValue;
+                        closestWord = currentWord;
+                    }
+                }
+                System.out.println("Did you mean \"" + closestWord + "\"?");
+            }
+        }
+    }
+
+
+        public static int levenshtein (String a, String b){ //calculates minimum number of insertions, deletions or substitutions
+
+        int[][] distance = new int[a.length() + 1][b.length() + 1];
+
+        for (int i = 0; i <= a.length(); i++) { //initialize first column which is deletion cost
+            distance[i][0] = i;
+
+        }
+        for (int j = 0; j <= b.length(); j++) { //initialize first row which is insertion cost
+            distance[0][j] = j;
+        }
+
+        for (int i = 1; i <= a.length(); i++) { //fill matrix using dynamic programming
+            for (int j = 1; j <= b.length(); j++) {
+
+                if (a.charAt(i - 1) == b.charAt(j - 1)) {
+                    distance[i][j] = distance[i - 1][j - 1]; //no cost if characters match
+                } else {
+                    distance[i][j] = 1 + Math.min( //if characters dont match, take the minimum of insertion, deletion or substitution and add one
+                            Math.min(distance[i - 1][j], distance[i][j - 1]),
+                            distance[i - 1][j - 1]
+                    );
+
+                }
+            }
+        }
+
+        return distance[a.length()][b.length()]; //returns final edit distance
+    }
+}
